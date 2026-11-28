@@ -1,0 +1,33 @@
+name: SnowForge Controller Tests
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: controller-tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check syntax
+        run: |
+          node --version
+          node --check snowforge.mjs
+          node --check policy.mjs
+          node --check tests/integration.test.mjs
+      - name: Policy and mocked integration tests
+        run: |
+          node snowforge.mjs --self-test
+          node --test tests/integration.test.mjs
+      - name: Dashboard script syntax
+        run: |
+          node --input-type=module -e "import {readFileSync,writeFileSync} from 'node:fs'; const s=readFileSync('dashboard/index.html','utf8'); const m=s.match(/<script>([\\s\\S]*?)<\\/script>/); if(!m)throw Error('Missing dashboard script'); writeFileSync('/tmp/snowforge-dashboard.js',m[1]);"
+          node --check /tmp/snowforge-dashboard.js

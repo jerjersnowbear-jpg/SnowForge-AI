@@ -57,7 +57,7 @@ function mock(t,options={}) {
   return calls;
 }
 function reset(){Object.assign(run,{outcome:'unknown',discovered:0,eligible:0,inspected:0,modelCalls:0,proposals:0,syntax:'unverified',writesEnabled:false});}
-test('deterministic policy checks',()=>assert.equal(tests(),19));
+test('deterministic policy checks',()=>assert.equal(tests(),21));
 test('Git blob integrity rejects mutated bytes, size and type',()=>{
   assert.equal(verifiedBlob(file,entry),source);
   assert.equal(verifiedBlob({...file,size:1},entry),null);

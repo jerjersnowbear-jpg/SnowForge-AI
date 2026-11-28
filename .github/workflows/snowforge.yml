@@ -1,0 +1,30 @@
+name: SnowForge Hourly
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: snowforge-controller
+  cancel-in-progress: false
+jobs:
+  maintain:
+    if: github.repository == 'jerjersnowbear-jpg/SnowForge-AI' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Policy checks
+        run: node snowforge.mjs --self-test
+      - name: Review and propose
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SNOWFORGE_GH_TOKEN: ${{ secrets.SNOWFORGE_GH_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          SNOWFORGE_TARGETS: ${{ secrets.SNOWFORGE_TARGETS }}
+          SNOWFORGE_MODEL: ${{ vars.SNOWFORGE_MODEL }}
+          SNOWFORGE_WRITE: ${{ vars.SNOWFORGE_WRITE }}
+        run: node snowforge.mjs

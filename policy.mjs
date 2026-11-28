@@ -9,8 +9,8 @@ function addedLines(before,after) {
 }
 
 function riskyAddition(before,after) {
-  const deny=/(?:\b(?:eval|exec|execSync|spawn|spawnSync|Function|WebSocket|XMLHttpRequest|fetch|sendBeacon|Runtime\.getRuntime|ProcessBuilder|subprocess|os\.system|child_process|localStorage|sessionStorage|document\.cookie|innerHTML|outerHTML|insertAdjacentHTML|password|api[_-]?key|access[_-]?token|credential|authorization|permission|payment|billing|keystore)\b|https?:\/\/|<script\b|javascript:|\.env\b|process\.env\b|(?:import|require)\s*\(|__proto__|constructor\s*\[)/i;
-  return addedLines(before,after).some(line=>deny.test(line));
+  const deny=/(?:\b(?:eval|exec|execSync|spawn|spawnSync|WebSocket|XMLHttpRequest|fetch|sendBeacon|Runtime\.getRuntime|ProcessBuilder|subprocess|os\.system|child_process|localStorage|sessionStorage|document\.cookie|innerHTML|outerHTML|insertAdjacentHTML|password|api[_-]?key|access[_-]?token|credential|authorization|permission|payment|billing|keystore)\b|https?:\/\/|<script\b|javascript:|\.env\b|process\.env\b|(?:import|require)\s*\(|__proto__|constructor\s*\[)/i;
+  return addedLines(before,after).some(line=>deny.test(line)||/\bFunction\s*\(/.test(line));
 }
 
 function branchName(fileHash,baseSha) {
@@ -32,6 +32,8 @@ function tests(){
     ['submodule blocked',!regularFile({type:'commit',mode:'160000',sha:'a'.repeat(40)})],
     ['malformed SHA blocked',!regularFile({type:'blob',mode:'100644',sha:'bad'})],
     ['ordinary fix accepted',!riskyAddition('return a','return a + 1')],
+    ['ordinary JS declaration accepted',!riskyAddition('export function f(n){return n;}','export function f(n){return n * 2;}')],
+    ['dynamic Function constructor blocked',riskyAddition('return a','return new Function(a)')],
     ['new eval blocked',riskyAddition('return a','return eval(a)')],
     ['new network blocked',riskyAddition('return a','return fetch(url)')],
     ['new external URL blocked',riskyAddition('return a','return "https://example.com"')],

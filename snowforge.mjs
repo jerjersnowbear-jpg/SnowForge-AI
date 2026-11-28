@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { appendFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { regularFile, riskyAddition, branchName, reportData, tests as policyTests } from './policy.mjs';
 
 const OWNER = 'jerjersnowbear-jpg';
@@ -221,8 +222,11 @@ async function main(){
   }
   outcome('no_available_target','No eligible target without pending, rejected or unsupported work.');
 }
+export { main, exactFile, verifiedBlob, verifySyntax, run };
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
 if(process.argv.includes('--self-test'))selfTest();else main().catch(e=>{
   if(run.outcome!=='orphan_branch')run.outcome='failed';
   console.error('SnowForge halted: '+(String(e.message).startsWith('Remote request failed: HTTP ')?e.message:'operation or validation failed; inspect configuration and target branches.'));
   process.exitCode=1;
 }).finally(emitReport);
+}

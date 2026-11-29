@@ -3,14 +3,33 @@ on:
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
+  pull_request:
 permissions:
   contents: read
 concurrency:
   group: snowforge-controller
   cancel-in-progress: false
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node snowforge.mjs --self-test
+      - name: Missing configuration must fail closed
+        shell: bash
+        run: |
+          set +e
+          output=$(env -u SNOWFORGE_GH_TOKEN -u OPENAI_API_KEY -u SNOWFORGE_MODEL -u SNOWFORGE_TARGETS -u GITHUB_TOKEN node snowforge.mjs 2>&1)
+          status=$?
+          set -e
+          test "$status" -eq 1
+          grep -F 'No repository data accessed and no writes performed.' <<< "$output"
   maintain:
-    if: github.repository == 'jerjersnowbear-jpg/SnowForge-AI' && github.ref == 'refs/heads/main'
+    needs: verify
+    if: github.event_name != 'pull_request' && github.repository == 'jerjersnowbear-jpg/SnowForge-AI' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

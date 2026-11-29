@@ -46,7 +46,19 @@ function verifySyntax(path, code) {
   const result=spawnSync(process.execPath,args,{input:code,encoding:'utf8',timeout:5000,env:{},maxBuffer:65536});
   return result.status===0?'passed: node --check (parse only)':'failed: node --check';
 }
+const requiredConfig=['SNOWFORGE_GH_TOKEN','OPENAI_API_KEY','SNOWFORGE_MODEL','SNOWFORGE_TARGETS','GITHUB_TOKEN'];
+function configurationProblems(env) {
+  const missing=requiredConfig.filter(k=>typeof env[k]!=='string'||!env[k].trim());
+  if(env.SNOWFORGE_WRITE!==undefined && env.SNOWFORGE_WRITE!=='' && !['true','false'].includes(env.SNOWFORGE_WRITE)) missing.push('SNOWFORGE_WRITE (must be true or false)');
+  return missing;
+}
 function selfTest() {
+  assert.deepEqual(configurationProblems({}),requiredConfig);
+  const configured=Object.fromEntries(requiredConfig.map(k=>[k,'test-fixture']));
+  assert.deepEqual(configurationProblems(configured),[]);
+  assert.deepEqual(configurationProblems({...configured,OPENAI_API_KEY:'   '}),['OPENAI_API_KEY']);
+  assert.deepEqual(configurationProblems({...configured,SNOWFORGE_WRITE:'yes'}),['SNOWFORGE_WRITE (must be true or false)']);
+  assert.deepEqual(configurationProblems({...configured,SNOWFORGE_WRITE:'false'}),[]);
   assert(safePath('src/example.js'));
   assert(safePath('app/src/main/java/Test.kt'));
   for(const p of ['../src/a.js','src//a.js','.github/workflows/test.js','src/auth.js','src/PaymentService.kt','src/config.js','src/.hidden.js','node_modules/a.js','src/a.json']) assert(!safePath(p),p);
@@ -100,8 +112,11 @@ async function propose(file, before, context) {
 async function main(){
   selfTest();
   const env=process.env;
-  if(!env.SNOWFORGE_GH_TOKEN||!env.OPENAI_API_KEY||!env.SNOWFORGE_MODEL||!env.SNOWFORGE_TARGETS||!env.GITHUB_TOKEN){
-    console.log('Setup incomplete. No repository data accessed and no writes performed.'); return;
+  const problems=configurationProblems(env);
+  if(problems.length){
+    console.error('Setup incomplete: '+problems.join(', ')+'. No repository data accessed and no writes performed.');
+    process.exitCode=1;
+    return;
   }
   let targets;try{targets=JSON.parse(env.SNOWFORGE_TARGETS);}catch{fail('Invalid allowlist JSON');}
   if(!targets||Array.isArray(targets)||typeof targets!=='object')fail('Allowlist must be an object');
